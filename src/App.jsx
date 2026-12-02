@@ -1,122 +1,147 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from 'react';
 
-function App() {
-  const [count, setCount] = useState(0)
+const BASE_URL = (
+  import.meta.env.VITE_API_URL || 'https://pokeapi.co/api/v2'
+).replace(/\/$/, '');
+
+export default function App() {
+  const [pokemons, setPokemons] = useState([]);
+  const [busca, setBusca] = useState('');
+  const [selecionado, setSelecionado] = useState(null);
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState('');
+
+  useEffect(() => {
+    async function carregarLista() {
+      setCarregando(true);
+      setErro('');
+
+      try {
+        const resposta = await fetch(`${BASE_URL}/pokemon?limit=12`);
+        if (!resposta.ok) {
+          throw new Error('Não foi possível carregar a lista de Pokémon.');
+        }
+
+        const dados = await resposta.json();
+        const detalhesBasicos = await Promise.all(
+          dados.results.map(async (item) => {
+            const res = await fetch(item.url);
+            return res.json();
+          })
+        );
+
+        setPokemons(detalhesBasicos);
+      } catch (err) {
+        setErro(err.message);
+      } finally {
+        setCarregando(false);
+      }
+    }
+
+    carregarLista();
+  }, []);
+
+  async function abrirDetalhes(nomeOuId) {
+    const termo = String(nomeOuId || '').trim().toLowerCase();
+    if (!termo) return;
+
+    setCarregando(true);
+    setErro('');
+
+    try {
+      const resposta = await fetch(`${BASE_URL}/pokemon/${termo}`);
+      if (!resposta.ok) {
+        throw new Error(`Pokémon "${termo}" não encontrado.`);
+      }
+
+      const dados = await resposta.json();
+      setSelecionado(dados);
+    } catch (err) {
+      setErro(err.message);
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  function aoBuscar(e) {
+    e.preventDefault();
+    abrirDetalhes(busca);
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
+    <main style={{ maxWidth: '900px', margin: '0 auto', padding: '2rem', fontFamily: 'sans-serif' }}>
+      <h1>Pokédex React — PokeAPI</h1>
+
+      <form onSubmit={aoBuscar} style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem' }}>
+        <input
+          type="text"
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          placeholder="Buscar por nome ou número (ex.: pikachu, 25)"
+          style={{ flex: 1, padding: '0.6rem' }}
+        />
+        <button type="submit" style={{ padding: '0.6rem 1rem' }}>
+          Buscar
         </button>
+      </form>
+
+      {carregando && <p>Carregando...</p>}
+      {erro && <p style={{ color: 'crimson' }}>{erro}</p>}
+
+      {selecionado && (
+        <section style={{ border: '1px solid #ccc', borderRadius: '8px', padding: '1.25rem', marginBottom: '2rem' }}>
+          <button type="button" onClick={() => setSelecionado(null)} style={{ marginBottom: '1rem' }}>
+            ← Voltar para a lista
+          </button>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
+            <img
+              src={selecionado.sprites?.other?.['official-artwork']?.front_default || selecionado.sprites?.front_default}
+              alt={selecionado.name}
+              width={140}
+              height={140}
+            />
+            <div>
+              <h2 style={{ textTransform: 'capitalize', marginTop: 0 }}>
+                #{selecionado.id} {selecionado.name}
+              </h2>
+              <p>
+                <strong>Tipos:</strong>{' '}
+                {selecionado.types.map((t) => t.type.name).join(', ')}
+              </p>
+              <p>
+                <strong>Altura:</strong> {selecionado.height / 10} m | <strong>Peso:</strong> {selecionado.weight / 10} kg
+              </p>
+              <p>
+                <strong>Habilidades:</strong>{' '}
+                {selecionado.abilities.map((a) => a.ability.name).join(', ')}
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '1rem' }}>
+        {pokemons.map((pokemon) => (
+          <article
+            key={pokemon.id}
+            style={{ border: '1px solid #ddd', borderRadius: '8px', padding: '1rem', textAlign: 'center' }}
+          >
+            <img
+              src={pokemon.sprites?.front_default}
+              alt={pokemon.name}
+              width={96}
+              height={96}
+            />
+            <h3 style={{ textTransform: 'capitalize', margin: '0.5rem 0' }}>
+              #{pokemon.id} {pokemon.name}
+            </h3>
+            <button type="button" onClick={() => abrirDetalhes(pokemon.name)}>
+              Ver detalhes
+            </button>
+          </article>
+        ))}
       </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+    </main>
+  );
 }
-
-export default App
