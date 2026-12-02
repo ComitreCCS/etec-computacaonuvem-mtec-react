@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 
-const rawBaseUrl = (import.meta.env.VITE_API_URL || '').trim();
+const rawUrl = (import.meta.env.VITE_API_URL || '').trim();
 const BASE_URL = (
-  rawBaseUrl.startsWith('http') ? rawBaseUrl : 'https://pokeapi.co/api/v2'
+  rawUrl.startsWith('http://') || rawUrl.startsWith('https://')
+    ? rawUrl
+    : 'https://pokeapi.co/api/v2'
 ).replace(/\/$/, '');
 
 export default function App() {
